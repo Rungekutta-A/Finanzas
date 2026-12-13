@@ -1277,9 +1277,8 @@ async function verCorte() {
       <p class="sub">${ultimo ? 'Cuenta lo que tienes ahora. Los sobres ya traen lo esperado; corrige solo lo que no cuadre.' : 'Primer corte: cuenta lo que tienes hoy en cada sobre, en tu cartera y en tus tarjetas.'}</p>
       <section class="card ahorro"><h2>Sobres</h2>${orden.map(fila).join('')}</section>
       <section class="card"><h2>Fuera de los sobres</h2>
-        ${campoDinero('cartera', 'Cartera', antes(ultimo?.cartera))}
-        ${campoDinero('debito', 'Tarjeta de débito (saldo)', antes(ultimo?.debito))}
-        ${campoDinero('credito', 'Tarjeta de crédito (lo que debes)', antes(ultimo?.deuda_credito))}
+        ${[['cartera', 'Cartera', ultimo?.cartera], ['debito', 'Tarjeta de débito (saldo)', ultimo?.debito], ['credito', 'Tarjeta de crédito (lo que debes)', ultimo?.deuda_credito]]
+          .map(([k, t, v]) => campoDinero(k, t, antes(v)) + (ultimo ? `<button type="button" class="chico" data-igual="${k}" data-v="${v}">Sigue igual: ${fmt(v)}</button>` : '')).join('')}
       </section>
       <section class="card" id="res" aria-live="polite"></section>
       <button class="primary" type="submit">Guardar corte</button>
@@ -1289,11 +1288,23 @@ async function verCorte() {
     const sob = $$('[data-sobre]', f).map((i) => ({ id: i.dataset.sobre, cap: Number(i.dataset.cap), abierto: !!i.dataset.abierto, monto: entero(i.value), input: i }));
     return { sob, total: sob.reduce((s, x) => s + x.monto, 0), cartera: entero(f.cartera.value), debito: entero(f.debito.value), credito: entero(f.credito.value) };
   };
+  // Mientras no escribas un campo, la vista previa usa lo del corte anterior (no lo cuenta como $0)
+  const NOMBRES = { cartera: 'cartera', debito: 'débito', credito: 'crédito' };
+  const ANTES = { cartera: ultimo?.cartera ?? 0, debito: ultimo?.debito ?? 0, credito: ultimo?.deuda_credito ?? 0 };
   const pinta = () => {
-    const v = val(), pat = v.total + v.cartera + v.debito - v.credito;
-    $('#res').innerHTML = `<div class="lista"><div class="row"><span>Total en sobres</span><span>${fmt(v.total)}</span></div><div class="row"><span>Patrimonio</span><span class="mid">${fmt(pat)}</span></div>${ultimo ? `<div class="row"><span>Cambio desde el corte anterior</span><b class="${pat >= ultimo.patrimonio ? 'pos' : 'neg'}">${pat >= ultimo.patrimonio ? '+' : ''}${fmt(pat - ultimo.patrimonio)}</b></div>` : ''}</div>`;
+    const v = val();
+    const vacios = Object.keys(NOMBRES).filter((k) => f[k].value.trim() === '');
+    const usa = (k) => (vacios.includes(k) ? ANTES[k] : v[k]);
+    const pat = v.total + usa('cartera') + usa('debito') - usa('credito');
+    const fuera = usa('cartera') + usa('debito') - usa('credito');
+    $('#res').innerHTML = `<div class="lista"><div class="row"><span>Total en sobres</span><span>${fmt(v.total)}</span></div><div class="row"><span>Fuera de los sobres</span><span>${fmt(fuera)}</span></div><div class="row"><span>Patrimonio</span><span class="mid">${fmt(pat)}</span></div>${ultimo && vacios.length ? `<p class="ayuda">Falta contar ${vacios.map((k) => NOMBRES[k]).join(', ')}: por ahora uso lo del corte anterior.</p>` : ''}${ultimo ? `<div class="row"><span>Cambio desde el corte anterior</span><b class="${pat >= ultimo.patrimonio ? 'pos' : 'neg'}">${pat >= ultimo.patrimonio ? '+' : ''}${fmt(pat - ultimo.patrimonio)}</b></div>` : ''}</div>`;
   };
   f.addEventListener('input', pinta);
+  f.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-igual]'); if (!b) return;
+    const i = f[b.dataset.igual]; i.value = b.dataset.v; i.removeAttribute('aria-invalid');
+    pinta();
+  });
   pinta();
 
   f.onsubmit = async (e) => {
