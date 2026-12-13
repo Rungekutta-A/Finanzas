@@ -1,7 +1,7 @@
 // Guarda la app en el telefono para que abra rapido y sin senal.
 // Los datos siempre se piden a Supabase (no se guardan aqui).
 // Cuando cambies archivos de la app, sube el numero de VERSION.
-const VERSION = 'finanzas-v10';
+const VERSION = 'finanzas-v11';
 const ARCHIVOS = [
   './',
   './index.html',
